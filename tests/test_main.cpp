@@ -4,6 +4,8 @@
 #include "lulz/hex/HexParser.hpp"
 #include "lulz/analysis/EntropyAnalyzer.hpp"
 #include "lulz/formats/pe/PEParser.hpp"
+#include "formats/jvm/ClassParser.hpp"
+#include "lulz/formats/FormatDetector.hpp"
 #include "lulz/formats/pe/PEExtendedParser.hpp"
 #include "lulz/formats/pe/UnwindInfo.hpp"
 #include "lulz/analysis/FunctionAnalysis.hpp"
@@ -11,6 +13,28 @@
 #include <cassert>
 #include <iostream>
 int main() {
+
+    // Minimal Java 21 classfile: public class Test extends java/lang/Object.
+    {
+        const std::vector<std::uint8_t> cls = {
+            0xCA,0xFE,0xBA,0xBE, 0x00,0x00,0x00,0x41, 0x00,0x05,
+            0x01,0x00,0x04,'T','e','s','t',
+            0x07,0x00,0x01,
+            0x01,0x00,0x10,'j','a','v','a','/','l','a','n','g','/','O','b','j','e','c','t',
+            0x07,0x00,0x03,
+            0x00,0x21,0x00,0x02,0x00,0x04,0x00,0x00,0x00,0x00,0x00,0x00
+        };
+        auto parsedClass = lulz::jvm::parse(cls);
+        assert(parsedClass);
+        assert(parsedClass.value().name == "Test");
+        assert(parsedClass.value().superName == "java/lang/Object");
+        assert(parsedClass.value().majorVersion == 65);
+        assert(lulz::detectFormat(cls) == "Java Class");
+        auto truncated = cls;
+        truncated.pop_back();
+        assert(!lulz::jvm::parse(truncated));
+    }
+
     auto h=lulz::parseHex("48 89 D8 C3");
     assert(h && h.value().size()==4 && h.value()[0]==0x48);
     assert(!lulz::parseHex("2g43"));

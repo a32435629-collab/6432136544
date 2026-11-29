@@ -6,6 +6,7 @@
 #include "lulz/asm/x86/X86Decoder.hpp"
 
 #include "lulz/formats/FormatDetector.hpp"
+#include "formats/jvm/ClassParser.hpp"
 #include "lulz/formats/pe/PEParser.hpp"
 #include "lulz/formats/pe/PEExtendedParser.hpp"
 #include "lulz/formats/pe/UnwindInfo.hpp"
