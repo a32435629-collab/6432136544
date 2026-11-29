@@ -4,7 +4,7 @@
 #include "lulz/hex/HexParser.hpp"
 #include "lulz/analysis/EntropyAnalyzer.hpp"
 #include "lulz/formats/pe/PEParser.hpp"
-#include "formats/jvm/ClassParser.hpp"
+#include "lulz/formats/jvm/ClassParser.hpp"
 #include "lulz/formats/FormatDetector.hpp"
 #include "lulz/formats/pe/PEExtendedParser.hpp"
 #include "lulz/formats/pe/UnwindInfo.hpp"
@@ -12,6 +12,7 @@
 #include <array>
 #include <cassert>
 #include <iostream>
+#include <vector>
 int main() {
 
     // Minimal Java 21 classfile: public class Test extends java/lang/Object.
