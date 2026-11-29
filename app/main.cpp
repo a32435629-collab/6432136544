@@ -43,6 +43,7 @@ static void usage() {
     std::cout
         << "DLL LULZ AI v0.8.0\n"
         << "Commands:\n"
+        << "  class <file>      parse Java .class header, constant pool and members\n"
         << "  info <file>       identify format and entropy\n"
         << "  hex <file>        show first 256 bytes\n"
         << "  pe <file>         parse PE headers and sections\n"
@@ -425,6 +426,30 @@ int main(int argc, char** argv) {
     if (bytes.empty()) {
         std::cerr << "Error: file is empty\n";
         return 1;
+    }
+
+    // ======================================
+    // JVM ClassFile
+    // ======================================
+
+    if (cmd == "class") {
+        auto parsed = lulz::jvm::parse(bytes);
+        if (!parsed) {
+            std::cerr << "Class parse error: " << parsed.error() << '\n';
+            return 1;
+        }
+        const auto& c = parsed.value();
+        std::cout << "Java ClassFile " << c.majorVersion << "." << c.minorVersion
+                  << "\nClass: " << c.name
+                  << "\nSuperclass: " << (c.superName.empty() ? "<none>" : c.superName)
+                  << "\nConstant pool entries: " << c.constantPoolCount - 1
+                  << "\nInterfaces: " << c.interfaces.size()
+                  << "\nFields: " << c.fields.size()
+                  << "\nMethods: " << c.methods.size() << '\n';
+        for (const auto& m : c.methods)
+            std::cout << "  method " << m.name << m.descriptor << " flags=0x"
+                      << std::hex << m.accessFlags << std::dec << '\n';
+        return 0;
     }
 
     // ======================================
