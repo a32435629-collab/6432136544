@@ -35,6 +35,9 @@ int main() {
 
     const auto snapshotPath = root.parent_path() / "lulz_codeguard_test.lzg";
     fs::remove(snapshotPath);
+    fs::remove_all(snapshotPath.string() + ".backup");
+    fs::remove(snapshotPath.string() + ".backup.tmp");
+    fs::remove(snapshotPath.string() + ".tmp");
     const auto saved = writeSnapshot(baseline.value(), snapshotPath);
     assert(saved);
     assert(!writeSnapshot(baseline.value(), snapshotPath)); // immutable baseline
@@ -98,6 +101,7 @@ int main() {
 
     fs::remove_all(root);
     fs::remove(snapshotPath);
+    fs::remove_all(snapshotPath.string() + ".backup");
     fs::remove(corruptPath);
     return 0;
 }
