@@ -75,6 +75,7 @@ add_library(lulz_core
     src/ai/neural/NeuralNetwork.cpp
     src/ai/builder/Json.cpp
     src/ai/builder/BuilderAI.cpp
+    src/ai/builder/ProjectMerge.cpp
     src/ai/builder/BuilderLearning.cpp
     src/ai/providers/OpenAIClient.cpp
     src/ai/providers/DeepSeekClient.cpp
