@@ -51,6 +51,20 @@ int main() {
     const auto changes = compareSnapshots(loaded.value(), current.value());
     assert(changes.changes.size() == 3);
 
+    const auto restoredModifiedWithoutForce =
+        restoreFile(loaded.value(), root, "src/main.cpp");
+    assert(!restoredModifiedWithoutForce);
+    const auto restoredModified =
+        restoreFile(loaded.value(), root, "src/main.cpp", true);
+    assert(restoredModified);
+    const auto restoredDeleted =
+        restoreFile(loaded.value(), root, "README.md");
+    assert(restoredDeleted);
+    assert(sha256File(root / "src" / "main.cpp") ==
+           sha256File(fs::path(loaded.value().backupDirectory) / "src" / "main.cpp"));
+    assert(sha256File(root / "README.md") ==
+           sha256File(fs::path(loaded.value().backupDirectory) / "README.md"));
+
     const auto blocked = validateChanges(loaded.value(), current.value());
     assert(!blocked.safe());
     assert(blocked.blocked.size() == 2); // modification and deletion
