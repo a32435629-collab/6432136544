@@ -82,6 +82,12 @@ int main() {
     const auto strict = validateChanges(loaded.value(), current.value(), strictAdditions);
     assert(strict.blocked.size() == 3);
 
+    auto wrongRoot = current.value();
+    wrongRoot.root += "_different";
+    const auto mismatched = validateChanges(loaded.value(), wrongRoot);
+    assert(!mismatched.safe());
+    assert(mismatched.blocked[0].find("PROJECT ROOT MISMATCH") != std::string::npos);
+
     // Corrupted manifests must fail closed.
     const auto corruptPath = root.parent_path() / "lulz_codeguard_corrupt.lzg";
     {
