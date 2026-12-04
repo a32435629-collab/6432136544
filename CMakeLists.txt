@@ -196,6 +196,7 @@ if(DLL_LULZ_BUILD_TESTS)
     else()
         foreach(test_target
             lulz_tests
+            lulz_codeguard_tests
             lulz_builder_learning_tests
             lulz_builder_tests
             lulz_subsystem_tests
