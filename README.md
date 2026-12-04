@@ -224,6 +224,23 @@ Choose a different output directory:
 
 Use `--force` only when intentionally replacing files in an existing generated project. The builder rejects absolute paths, parent-directory traversal, duplicate output paths, oversized files and excessive file counts. It does not invoke a compiler automatically; build the generated project with CMake after reviewing its source.
 
+#### Incremental merge into an existing project (0.9.2)
+
+Use `--merge` when the JSON contains only the files that should be added or updated in an existing project:
+
+```powershell
+.\\build\\Release\\lulz_builder.exe .\\changes.json --merge D:\\Projects\\MyProject
+```
+
+Merge semantics are deliberately additive:
+- A path omitted from `files` is left untouched. The merge operation never deletes project files.
+- A listed path that does not exist is added.
+- A listed path that already exists is updated, but its previous contents are copied first to `.lulz-preservation-backups/merge-<timestamp>/` inside the project.
+- Duplicate paths, absolute paths, parent traversal, reserved backup paths and symbolic-link traversal are rejected.
+- The JSON `project` field is validated as a manifest identifier; the explicit `--merge` directory is the actual destination.
+
+This is file-level preservation, not a semantic C++ merge: when a listed file is replaced, its new JSON content becomes the complete content of that file. To preserve code within a file, the producing AI must include the existing implementation in the updated content or use a patch-based workflow. The original file remains recoverable from the backup directory.
+
 The JSON schema is available at `config/builder_project.schema.json`.
 
 ### Extended PE inspection
