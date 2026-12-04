@@ -1,4 +1,5 @@
 name: CMake CI
+# CodeGuard validation is included in the standard build-and-test matrix.
 
 on:
   push:
