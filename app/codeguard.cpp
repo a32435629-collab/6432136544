@@ -75,7 +75,7 @@ int main(int argc, char** argv) {
         for (int i = 4; i < argc; ++i) {
             const std::string flag = argv[i];
             if ((flag == "--allow-modified" || flag == "--allow-deleted") && i + 1 < argc) {
-                const std::string path = argv[++i];
+                const std::string path = std::filesystem::path(argv[++i]).generic_string();
                 (flag == "--allow-modified"
                     ? options.approvedModifiedPaths
                     : options.approvedDeletedPaths).insert(path);
