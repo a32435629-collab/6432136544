@@ -87,15 +87,19 @@ int main() {
     std::filesystem::create_directories(mergeRoot / "src");
     { std::ofstream f(mergeRoot / "src" / "keep.cpp"); f << "int keep_me() { return 42; }\\n"; }
     { std::ofstream f(mergeRoot / "src" / "update.cpp"); f << "int old_value() { return 1; }\\n"; }
+    { std::ofstream f(mergeRoot / "src" / "replace.cpp"); f << "int obsolete() { return 0; }\\n"; }
     const std::string patch = R"({"project":"ExistingProject","files":[
       {"path":"src/update.cpp","content":"int new_value() { return 2; }\\n"},
-      {"path":"src/added.cpp","content":"int added() { return 3; }\\n"}
+      {"path":"src/added.cpp","content":"int added() { return 3; }\\n"},
+      {"path":"src/replace.cpp","operation":"replace","content":"int replacement() { return 4; }\\n"}
     ]})";
     const auto merged = ProjectMerge{}.mergeFromJson(patch, mergeRoot);
-    assert(merged.success && merged.updatedFiles.size() == 1 && merged.addedFiles.size() == 1);
+    assert(merged.success && merged.updatedFiles.size() == 2 && merged.addedFiles.size() == 1);
     assert(std::filesystem::exists(mergeRoot / "src" / "keep.cpp"));
     { std::ifstream f(mergeRoot / "src" / "keep.cpp"); std::string s((std::istreambuf_iterator<char>(f)), {}); assert(s.find("keep_me") != std::string::npos); }
-    { std::ifstream f(mergeRoot / "src" / "update.cpp"); std::string s((std::istreambuf_iterator<char>(f)), {}); assert(s.find("new_value") != std::string::npos); }
+    { std::ifstream f(mergeRoot / "src" / "update.cpp"); std::string s((std::istreambuf_iterator<char>(f)), {}); assert(s.find("old_value") != std::string::npos && s.find("new_value") != std::string::npos); }
+    { std::ifstream f(mergeRoot / "src" / "replace.cpp"); std::string s((std::istreambuf_iterator<char>(f)), {}); assert(s.find("obsolete") == std::string::npos && s.find("replacement") != std::string::npos); }
+    { std::ifstream f(merged.backupDirectory / "src" / "replace.cpp"); std::string s((std::istreambuf_iterator<char>(f)), {}); assert(s.find("obsolete") != std::string::npos); }
     { std::ifstream f(merged.backupDirectory / "src" / "update.cpp"); std::string s((std::istreambuf_iterator<char>(f)), {}); assert(s.find("old_value") != std::string::npos); }
     assert(!ProjectMerge{}.mergeFromJson(
         R"({"project":"ExistingProject","files":[{"path":"../escape.txt","content":"bad"}]})", mergeRoot).success);
