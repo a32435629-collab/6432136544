@@ -42,6 +42,30 @@ int main(int argc, char** argv) {
         return 0;
     }
 
+    if (command == "restore") {
+        if (argc != 5 && argc != 6) {
+            printUsage();
+            return 1;
+        }
+        const bool overwrite = argc == 6 && std::string(argv[5]) == "--force";
+        if (argc == 6 && !overwrite) {
+            std::cerr << "[ERROR] Unknown option: " << argv[5] << '\n';
+            return 1;
+        }
+        const auto snapshot = readSnapshot(argv[3]);
+        if (!snapshot) {
+            std::cerr << "[ERROR] " << snapshot.error() << '\n';
+            return 2;
+        }
+        const auto restored = restoreFile(snapshot.value(), argv[2], argv[4], overwrite);
+        if (!restored) {
+            std::cerr << "[ERROR] " << restored.error() << '\n';
+            return 2;
+        }
+        std::cout << "[OK] Restored and SHA-256 verified: " << argv[4] << '\n';
+        return 0;
+    }
+
     if (command == "check") {
         if (argc < 4) {
             printUsage();
