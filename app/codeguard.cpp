@@ -10,7 +10,7 @@ void printUsage() {
         << "Usage:\n"
         << "  lulz_codeguard snapshot <project-root> <snapshot-file>\n"
         << "  lulz_codeguard check <project-root> <snapshot-file> [--allow-modified <path>] [--allow-deleted <path>]\n"
-        << "  lulz_codeguard restore <project-root> <snapshot-file> <relative-path> [--force]\\n";
+        << "  lulz_codeguard restore <project-root> <snapshot-file> <relative-path> [--force]\n";
 }
 }
 
