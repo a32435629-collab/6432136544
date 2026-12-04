@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cctype>
 #include <fstream>
 #include <iomanip>
 #include <limits>
@@ -339,10 +340,11 @@ Result<void*> restoreFile(
     const std::string& relativePath,
     bool overwrite) {
     try {
-        if (!safeRelativePath(relativePath))
+        const auto normalizedPath = std::filesystem::path(relativePath).generic_string();
+        if (!safeRelativePath(normalizedPath))
             return Result<void*>::failure("unsafe relative path rejected");
         const auto record = std::find_if(snapshot.files.begin(), snapshot.files.end(),
-            [&](const FileRecord& file) { return file.relativePath == relativePath; });
+            [&](const FileRecord& file) { return file.relativePath == normalizedPath; });
         if (record == snapshot.files.end())
             return Result<void*>::failure("file is not present in the selected snapshot");
 
@@ -362,7 +364,7 @@ Result<void*> restoreFile(
         if (root.generic_string() != snapshot.root)
             return Result<void*>::failure("project root does not match snapshot root");
 
-        const auto relative = std::filesystem::path(relativePath);
+        const auto relative = std::filesystem::path(normalizedPath);
         auto parent = root;
         for (auto it = relative.begin(); it != relative.end(); ++it) {
             auto next = it;
