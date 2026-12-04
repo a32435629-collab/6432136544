@@ -6,6 +6,7 @@
 #include <set>
 #include <sstream>
 #include <system_error>
+#include <utility>
 namespace lulz::ai::builder {
 namespace {
 ProjectMergeReport failed(std::string message) { ProjectMergeReport r; r.error=std::move(message); return r; }
@@ -55,24 +56,30 @@ ProjectMergeReport ProjectMerge::mergeFromJson(const std::string& json,const std
  const auto* fv=parsed.value.get("files"); const auto* files=fv?fv->array():nullptr;
  if(!files||files->empty())return failed("field 'files' must be a non-empty array");
  if(files->size()>2048)return failed("project exceeds maximum file-count limit");
- struct Item{std::filesystem::path path;std::string content;};
+ struct Item{std::filesystem::path path;std::string content;std::string operation;};
  std::vector<Item> pending; std::set<std::string> unique; std::size_t total=0;
  for(std::size_t i=0;i<files->size();++i){
   const auto& v=(*files)[i]; if(!v.isObject())return failed("files["+std::to_string(i)+"] must be an object");
-  const auto* p=str(v,"path");const auto* c=str(v,"content");
+  const auto* p=str(v,"path");const auto* c=str(v,"content");const auto* op=str(v,"operation");
   if(!p||!c)return failed("each file requires string fields 'path' and 'content'");
+  const std::string operation=op?*op:"append";
+  if(operation!="append"&&operation!="replace"&&operation!="create")
+   return failed("unsupported operation for "+*p+": "+operation);
   std::filesystem::path rel;if(!safePath(*p,rel))return failed("unsafe or reserved path: "+*p);
   auto key=rel.generic_string();if(!unique.insert(key).second)return failed("duplicate output path: "+key);
   if(c->size()>8*1024*1024)return failed("file exceeds 8 MiB limit: "+key);
   if(c->size()>64*1024*1024-total)return failed("merge exceeds 64 MiB total content limit");
-  total+=c->size();pending.push_back({std::move(rel),*c});
+  total+=c->size();pending.push_back({std::move(rel),*c,operation});
  }
  // Preflight every path before the first write.
  for(const auto& f:pending){
   if(symlinkInPath(root,f.path))return failed("refusing symbolic-link path: "+f.path.string());
   auto dest=root/f.path;
-  if(std::filesystem::exists(dest,ec)&&!std::filesystem::is_regular_file(dest,ec))
+  const bool exists=std::filesystem::exists(dest,ec);
+  if(exists&&!std::filesystem::is_regular_file(dest,ec))
    return failed("destination is not a regular file: "+f.path.string());
+  if(exists&&f.operation=="create")
+   return failed("create operation refuses to overwrite existing file: "+f.path.string());
   if(ec)return failed("cannot inspect destination: "+ec.message());ec.clear();
  }
  auto tick=std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
@@ -90,10 +97,18 @@ ProjectMergeReport ProjectMerge::mergeFromJson(const std::string& json,const std
     report.error="failed to back up existing file: "+f.path.string();return report;
    }
   }
+  std::string outputContent=f.content;
+  if(existed&&f.operation=="append"){
+   std::ifstream old(dest,std::ios::binary);
+   if(!old){report.error="cannot read existing file for append: "+f.path.string();return report;}
+   std::ostringstream oldContents;oldContents<<old.rdbuf();
+   if(!old.good()&&!old.eof()){report.error="failed reading existing file: "+f.path.string();return report;}
+   outputContent=oldContents.str()+f.content;
+  }
   auto tmp=dest;tmp += ".lulz-merge-tmp";
   {std::ofstream out(tmp,std::ios::binary|std::ios::trunc);
    if(!out){report.error="cannot create temporary file: "+tmp.string();return report;}
-   out.write(f.content.data(),static_cast<std::streamsize>(f.content.size()));out.flush();
+   out.write(outputContent.data(),static_cast<std::streamsize>(outputContent.size()));out.flush();
    if(!out){report.error="failed writing temporary file: "+tmp.string();return report;}}
   if(existed){std::filesystem::remove(dest,ec);if(ec){std::filesystem::remove(tmp);report.error="cannot replace destination after backup: "+f.path.string();return report;}}
   std::filesystem::rename(tmp,dest,ec);
