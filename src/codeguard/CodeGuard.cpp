@@ -181,7 +181,7 @@ Result<Snapshot> createSnapshot(const std::filesystem::path& projectRoot, const 
         snapshot.root = root.generic_string();
 
         std::filesystem::recursive_directory_iterator it(
-            root, std::filesystem::directory_options::skip_permission_denied);
+            root);
         const std::filesystem::recursive_directory_iterator end;
         for (; it != end; ++it) {
             const auto path = it->path();
@@ -206,8 +206,14 @@ Result<Snapshot> createSnapshot(const std::filesystem::path& projectRoot, const 
             const auto size = std::filesystem::file_size(path);
             if (size > options.maxFileBytes)
                 return Result<Snapshot>::failure("file exceeds configured size limit: " + relative);
+            const auto modifiedBefore = std::filesystem::last_write_time(path);
+            const auto digest = sha256File(path);
+            const auto sizeAfter = std::filesystem::file_size(path);
+            const auto modifiedAfter = std::filesystem::last_write_time(path);
+            if (size != sizeAfter || modifiedBefore != modifiedAfter)
+                return Result<Snapshot>::failure("file changed while snapshot was being created: " + relative);
 
-            snapshot.files.push_back({relative, size, sha256File(path)});
+            snapshot.files.push_back({relative, size, digest});
         }
 
         std::sort(snapshot.files.begin(), snapshot.files.end(),
@@ -224,33 +230,63 @@ Result<void*> writeSnapshot(const Snapshot& snapshot, const std::filesystem::pat
     try {
         if (std::filesystem::exists(snapshotPath))
             return Result<void*>::failure("snapshot already exists; refusing to overwrite baseline");
+        const auto backupPath = std::filesystem::path(snapshotPath.string() + ".backup");
+        auto temporaryBackup = std::filesystem::path(snapshotPath.string() + ".backup.tmp");
+        auto temporaryManifest = std::filesystem::path(snapshotPath.string() + ".tmp");
+        if (std::filesystem::exists(backupPath) || std::filesystem::exists(temporaryBackup) ||
+            std::filesystem::exists(temporaryManifest))
+            return Result<void*>::failure("snapshot or backup output already exists");
+
         const auto parent = snapshotPath.parent_path();
         if (!parent.empty()) std::filesystem::create_directories(parent);
+        std::filesystem::create_directories(temporaryBackup);
 
-        auto temporary = snapshotPath;
-        temporary += ".tmp";
-        if (std::filesystem::exists(temporary))
-            return Result<void*>::failure("temporary snapshot file already exists");
+        const auto root = std::filesystem::canonical(snapshot.root);
+        std::set<std::string> seen;
+        for (const auto& file : snapshot.files) {
+            if (!safeRelativePath(file.relativePath) || file.sha256.size() != 64 ||
+                !seen.insert(file.relativePath).second) {
+                std::filesystem::remove_all(temporaryBackup);
+                return Result<void*>::failure("snapshot contains an invalid or duplicate file record");
+            }
+            const auto source = root / std::filesystem::path(file.relativePath);
+            const auto sourceStatus = std::filesystem::symlink_status(source);
+            if (!std::filesystem::is_regular_file(sourceStatus) ||
+                std::filesystem::is_symlink(sourceStatus)) {
+                std::filesystem::remove_all(temporaryBackup);
+                return Result<void*>::failure("source file is missing or is a symbolic link: " + file.relativePath);
+            }
+            const auto destination = temporaryBackup / std::filesystem::path(file.relativePath);
+            std::filesystem::create_directories(destination.parent_path());
+            std::filesystem::copy_file(source, destination);
+            if (std::filesystem::file_size(destination) != file.size ||
+                sha256File(destination) != file.sha256) {
+                std::filesystem::remove_all(temporaryBackup);
+                return Result<void*>::failure("source changed or backup verification failed: " + file.relativePath);
+            }
+        }
 
-        std::ofstream output(temporary, std::ios::binary | std::ios::out);
-        if (!output) return Result<void*>::failure("cannot create snapshot file");
+        std::filesystem::rename(temporaryBackup, backupPath);
+        std::ofstream output(temporaryManifest, std::ios::binary | std::ios::out);
+        if (!output) {
+            std::filesystem::remove_all(backupPath);
+            return Result<void*>::failure("cannot create snapshot manifest");
+        }
 
         output << "LULZ-CODEGUARD 1\n";
         output << hexEncode(snapshot.root) << '\n';
-        for (const auto& file : snapshot.files) {
-            if (!safeRelativePath(file.relativePath) || file.sha256.size() != 64)
-                return Result<void*>::failure("snapshot contains an invalid file record");
+        for (const auto& file : snapshot.files)
             output << file.sha256 << ' ' << file.size << ' '
                    << hexEncode(file.relativePath) << '\n';
-        }
         output.flush();
         if (!output.good()) {
             output.close();
-            std::filesystem::remove(temporary);
-            return Result<void*>::failure("failed writing snapshot file");
+            std::filesystem::remove(temporaryManifest);
+            std::filesystem::remove_all(backupPath);
+            return Result<void*>::failure("failed writing snapshot manifest");
         }
         output.close();
-        std::filesystem::rename(temporary, snapshotPath);
+        std::filesystem::rename(temporaryManifest, snapshotPath);
         return Result<void*>::success(nullptr);
     } catch (const std::exception& error) {
         return Result<void*>::failure(error.what());
@@ -266,6 +302,7 @@ Result<Snapshot> readSnapshot(const std::filesystem::path& snapshotPath) {
         if (!std::getline(input, line) || line != "LULZ-CODEGUARD 1")
             return Result<Snapshot>::failure("unsupported or invalid snapshot header");
         Snapshot snapshot;
+        snapshot.backupDirectory = snapshotPath.string() + ".backup";
         if (!std::getline(input, line) || !hexDecode(line, snapshot.root))
             return Result<Snapshot>::failure("invalid snapshot root field");
 
@@ -292,6 +329,78 @@ Result<Snapshot> readSnapshot(const std::filesystem::path& snapshotPath) {
         return Result<Snapshot>::success(std::move(snapshot));
     } catch (const std::exception& error) {
         return Result<Snapshot>::failure(error.what());
+    }
+}
+
+
+Result<void*> restoreFile(
+    const Snapshot& snapshot,
+    const std::filesystem::path& projectRoot,
+    const std::string& relativePath,
+    bool overwrite) {
+    try {
+        if (!safeRelativePath(relativePath))
+            return Result<void*>::failure("unsafe relative path rejected");
+        const auto record = std::find_if(snapshot.files.begin(), snapshot.files.end(),
+            [&](const FileRecord& file) { return file.relativePath == relativePath; });
+        if (record == snapshot.files.end())
+            return Result<void*>::failure("file is not present in the selected snapshot");
+
+        const auto backupRoot = std::filesystem::canonical(snapshot.backupDirectory);
+        const auto backupFile = backupRoot / std::filesystem::path(relativePath);
+        const auto backupStatus = std::filesystem::symlink_status(backupFile);
+        if (!std::filesystem::is_regular_file(backupStatus) ||
+            std::filesystem::is_symlink(backupStatus))
+            return Result<void*>::failure("backup file is missing or is not a regular file");
+        if (std::filesystem::file_size(backupFile) != record->size ||
+            sha256File(backupFile) != record->sha256)
+            return Result<void*>::failure("backup integrity verification failed");
+
+        const auto root = std::filesystem::canonical(projectRoot);
+        if (!std::filesystem::is_directory(root))
+            return Result<void*>::failure("project root is not a directory");
+        if (root.generic_string() != snapshot.root)
+            return Result<void*>::failure("project root does not match snapshot root");
+
+        const auto relative = std::filesystem::path(relativePath);
+        auto parent = root;
+        for (auto it = relative.begin(); it != relative.end(); ++it) {
+            auto next = it;
+            ++next;
+            if (next == relative.end()) break;
+            parent /= *it;
+            if (std::filesystem::exists(parent)) {
+                const auto status = std::filesystem::symlink_status(parent);
+                if (std::filesystem::is_symlink(status) || !std::filesystem::is_directory(status))
+                    return Result<void*>::failure("unsafe parent directory in restore path");
+            } else {
+                std::filesystem::create_directory(parent);
+            }
+        }
+
+        const auto target = root / relative;
+        if (std::filesystem::exists(target)) {
+            const auto status = std::filesystem::symlink_status(target);
+            if (std::filesystem::is_symlink(status))
+                return Result<void*>::failure("refusing to overwrite a symbolic link");
+            if (!overwrite)
+                return Result<void*>::failure("target already exists; pass overwrite=true to replace it");
+        }
+
+        auto temporary = target;
+        temporary += ".codeguard.tmp";
+        if (std::filesystem::exists(temporary))
+            return Result<void*>::failure("restore temporary file already exists");
+        std::filesystem::copy_file(backupFile, temporary);
+        if (sha256File(temporary) != record->sha256) {
+            std::filesystem::remove(temporary);
+            return Result<void*>::failure("restored temporary file failed integrity verification");
+        }
+        if (overwrite && std::filesystem::exists(target)) std::filesystem::remove(target);
+        std::filesystem::rename(temporary, target);
+        return Result<void*>::success(nullptr);
+    } catch (const std::exception& error) {
+        return Result<void*>::failure(error.what());
     }
 }
 
