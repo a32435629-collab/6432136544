@@ -381,13 +381,11 @@ Result<void*> restoreFile(
         }
 
         const auto target = root / relative;
-        if (std::filesystem::exists(target)) {
-            const auto status = std::filesystem::symlink_status(target);
-            if (std::filesystem::is_symlink(status))
-                return Result<void*>::failure("refusing to overwrite a symbolic link");
-            if (!overwrite)
-                return Result<void*>::failure("target already exists; pass overwrite=true to replace it");
-        }
+        const auto targetStatus = std::filesystem::symlink_status(target);
+        if (std::filesystem::is_symlink(targetStatus))
+            return Result<void*>::failure("refusing to overwrite a symbolic link");
+        if (std::filesystem::exists(targetStatus) && !overwrite)
+            return Result<void*>::failure("target already exists; pass overwrite=true to replace it");
 
         auto temporary = target;
         temporary += ".codeguard.tmp";
