@@ -1,4 +1,4 @@
-# DLL LULZ AI v0.8.0 — Dual AI Architecture
+# DLL LULZ AI v0.9.1 — Dual AI Architecture + CodeGuard
 
 **DLL LULZ AI** — модульный C++20-инструмент для статического анализа исполняемых файлов, исследования бинарных форматов и экспериментов с нейросетевыми моделями.
 
@@ -287,3 +287,27 @@ cmake --build build-msvc --config Release --target lulz_builder_trainer
 ```
 
 This creates `builder_assembly.lzb` and `builder_repair.lzb`. The model files contain binary neural-network weights and a task identifier. The current feature schema is versioned by its fixed 17-input contract in code. Training reports the in-sample loss; it is not a held-out accuracy score. Predictions are advisory scores, not automatic binary modifications or proof that a generated project is correct. Use diverse, accurately labeled examples and keep separate unseen examples for independent evaluation.
+
+
+## Version 0.9.1 — CodeGuard
+
+CodeGuard adds a source-preservation checkpoint utility for AI-assisted development:
+
+- SHA-256 inventory of regular project files.
+- Immutable baseline manifest plus verified backup copies.
+- Detection of added, modified and deleted files.
+- Modifications and deletions are blocked by default until explicitly approved.
+- Verified restoration of a changed or deleted file from the baseline.
+- Symbolic links are rejected by default; generated directories such as `.git`, `build`, `dist`, `out` and `.vs` are excluded.
+
+Build target: `lulz_codeguard`.
+
+Example (keep the snapshot and its `.backup` directory outside the source tree):
+
+```powershell
+.\build\Release\lulz_codeguard.exe snapshot D:\LULZ-AI D:\LULZ-AI-guard\baseline.lzg
+.\build\Release\lulz_codeguard.exe check D:\LULZ-AI D:\LULZ-AI-guard\baseline.lzg
+.\build\Release\lulz_codeguard.exe restore D:\LULZ-AI D:\LULZ-AI-guard\baseline.lzg src\module\Example.cpp
+```
+
+The AI coding rules and full workflow are documented in [CodeGuard AI Change Contract](docs/security/codeguard-ai-contract.md). CodeGuard detects and restores source changes; it is not an OS sandbox and does not yet perform semantic C++ symbol-preservation analysis.
