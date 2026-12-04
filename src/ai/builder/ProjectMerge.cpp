@@ -103,7 +103,10 @@ ProjectMergeReport ProjectMerge::mergeFromJson(const std::string& json,const std
    if(!old){report.error="cannot read existing file for append: "+f.path.string();return report;}
    std::ostringstream oldContents;oldContents<<old.rdbuf();
    if(!old.good()&&!old.eof()){report.error="failed reading existing file: "+f.path.string();return report;}
-   outputContent=oldContents.str()+f.content;
+   outputContent=oldContents.str();
+   if(!outputContent.empty()&&!f.content.empty()&&outputContent.back()!='\\n'&&f.content.front()!='\\n')
+    outputContent.push_back('\\n');
+   outputContent+=f.content;
   }
   auto tmp=dest;tmp += ".lulz-merge-tmp";
   {std::ofstream out(tmp,std::ios::binary|std::ios::trunc);
