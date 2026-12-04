@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(DLL_LULZ_AI VERSION 0.9.0 LANGUAGES CXX)
+project(DLL_LULZ_AI VERSION 0.9.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -31,6 +31,7 @@ FetchContent_MakeAvailable(zydis)
 
 add_library(lulz_core
     src/core/Logger.cpp
+    src/codeguard/CodeGuard.cpp
     src/loaders/FileLoader.cpp
 
     # Binary Intelligence Foundation
@@ -101,6 +102,10 @@ endif()
 add_executable(dll_lulz app/main.cpp)
 target_link_libraries(dll_lulz PRIVATE lulz_core)
 
+# Code preservation and integrity guard
+add_executable(lulz_codeguard app/codeguard.cpp)
+target_link_libraries(lulz_codeguard PRIVATE lulz_core)
+
 # Windows GUI
 if(WIN32)
     add_executable(lulz_gui WIN32 app/gui_main.cpp)
@@ -141,6 +146,9 @@ if(DLL_LULZ_BUILD_TESTS)
     enable_testing()
 
     add_executable(lulz_tests tests/test_main.cpp)
+
+    add_executable(lulz_codeguard_tests tests/codeguard_test.cpp)
+    target_link_libraries(lulz_codeguard_tests PRIVATE lulz_core)
     target_link_libraries(lulz_tests PRIVATE lulz_core)
 
     add_executable(lulz_builder_learning_tests tests/builder_learning_test.cpp)
@@ -173,6 +181,7 @@ if(DLL_LULZ_BUILD_TESTS)
     if(MSVC)
         foreach(test_target
             lulz_tests
+            lulz_codeguard_tests
             lulz_builder_learning_tests
             lulz_builder_tests
             lulz_subsystem_tests
@@ -200,6 +209,7 @@ if(DLL_LULZ_BUILD_TESTS)
     endif()
 
     add_test(NAME lulz_tests COMMAND lulz_tests)
+    add_test(NAME lulz_codeguard_tests COMMAND lulz_codeguard_tests)
     add_test(NAME lulz_builder_learning_tests COMMAND lulz_builder_learning_tests)
     add_test(NAME lulz_builder_tests COMMAND lulz_builder_tests)
     add_test(NAME lulz_neural_tests COMMAND lulz_neural_tests)
@@ -228,6 +238,7 @@ endif()
 
 message(STATUS "================================")
 message(STATUS " DLL_LULZ_AI ${PROJECT_VERSION}")
+message(STATUS " CodeGuard: enabled")
 message(STATUS " AI Architecture: Dual AI (Analyzer + Builder)")
 message(STATUS " AI Core: 0.9.0 Binary Intelligence Foundation")
 message(STATUS " AI Analysis: 0.8.0")
