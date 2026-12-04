@@ -20,7 +20,8 @@
         "required": ["path", "content"],
         "properties": {
           "path": {"type": "string", "minLength": 1, "maxLength": 240},
-          "content": {"type": "string"}
+          "content": {"type": "string"},
+          "operation": {"type": "string", "enum": ["append", "replace", "create"], "default": "append"}
         },
         "additionalProperties": false
       }
