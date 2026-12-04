@@ -298,7 +298,7 @@ CodeGuard adds a source-preservation checkpoint utility for AI-assisted developm
 - Detection of added, modified and deleted files.
 - Modifications and deletions are blocked by default until explicitly approved.
 - Verified restoration of a changed or deleted file from the baseline.
-- Symbolic links are rejected by default; generated directories such as `.git`, `build`, `dist`, `out` and `.vs` are excluded.
+- Symbolic links are rejected by default; generated directories such as `.git`, `build` and `.vs` are excluded.
 
 Build target: `lulz_codeguard`.
 
