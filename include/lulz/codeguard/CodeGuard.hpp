@@ -20,6 +20,7 @@ struct FileRecord {
 
 struct Snapshot {
     std::string root;
+    std::string backupDirectory;
     std::vector<FileRecord> files;
 };
 
@@ -68,6 +69,11 @@ Result<void*> writeSnapshot(
     const Snapshot& snapshot,
     const std::filesystem::path& snapshotPath);
 Result<Snapshot> readSnapshot(const std::filesystem::path& snapshotPath);
+Result<void*> restoreFile(
+    const Snapshot& snapshot,
+    const std::filesystem::path& projectRoot,
+    const std::string& relativePath,
+    bool overwrite = false);
 ChangeSet compareSnapshots(const Snapshot& baseline, const Snapshot& current);
 ChangeSet validateChanges(
     const Snapshot& baseline,
