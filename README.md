@@ -241,6 +241,8 @@ Merge semantics are deliberately additive:
 - Duplicate paths, absolute paths, parent traversal, reserved backup paths and symbolic-link traversal are rejected.
 - The JSON `project` field is validated as a manifest identifier; the explicit `--merge` directory is the actual destination.
 
+Example patch manifest: [examples/builder/incremental_patch.json](examples/builder/incremental_patch.json). It demonstrates appending a new implementation to an existing source file and creating a new file without touching the rest of the project.
+
 This is file-level preservation, not a semantic C++ AST merge. The default append operation is intentionally conservative; the AI should send only the new code fragment, not a regenerated full file. Explicit replacement remains recoverable from the backup directory.
 
 The JSON schema is available at `config/builder_project.schema.json`.
