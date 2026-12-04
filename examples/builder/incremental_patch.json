@@ -1,0 +1,15 @@
+{
+  "project": "ExistingProject",
+  "files": [
+    {
+      "path": "src/ExistingModule.cpp",
+      "operation": "append",
+      "content": "\n// Added by Builder AI; previous implementation remains above.\nvoid registerNewFeature() {\n    // New implementation\n}\n"
+    },
+    {
+      "path": "src/NewModule.cpp",
+      "operation": "create",
+      "content": "#include <string>\n\nstd::string newModuleName() {\n    return \"NewModule\";\n}\n"
+    }
+  ]
+}
