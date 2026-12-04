@@ -27,8 +27,7 @@ struct Snapshot {
 struct ScanOptions {
     std::uint64_t maxFileBytes = 256ull * 1024ull * 1024ull;
     std::set<std::string> excludedDirectories{
-        ".git", "build", "dist", "cmake-build-debug", "cmake-build-release",
-        "out", ".vs"
+        ".git", "build", "cmake-build-debug", "cmake-build-release", ".vs"
     };
     bool rejectSymbolicLinks = true;
 };
