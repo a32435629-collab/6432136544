@@ -53,7 +53,7 @@ Approval is path-specific and does not prove the change is correct. Review the d
 - Default blocking of every modification and deletion until explicitly approved.
 - Verified restoration of an original file, including deleted files.
 - Rejection of symbolic links by default, unsafe relative paths, oversized files, malformed manifests, and project-root mismatches.
-- Exclusion of common generated directories (`.git`, `build`, `dist`, `out`, `.vs`, and common CMake build directories).
+- Exclusion of common generated directories (`.git`, `build`, `.vs`, and common CMake build directories).
 
 ## Current limitations
 
