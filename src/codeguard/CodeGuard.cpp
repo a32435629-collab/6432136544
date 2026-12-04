@@ -320,6 +320,10 @@ ChangeSet validateChanges(
     const Snapshot& current,
     const ValidationOptions& options) {
     auto result = compareSnapshots(baseline, current);
+    if (baseline.root != current.root) {
+        result.blocked.push_back("PROJECT ROOT MISMATCH: baseline and current scans refer to different roots");
+        return result;
+    }
     for (const auto& change : result.changes) {
         if (change.kind == ChangeKind::Modified) {
             const bool approved = options.approvedModifiedPaths.contains(change.relativePath);
